@@ -1,5 +1,27 @@
 # Changelog
 
+## 2.0.10
+
+### 🇺🇸 English
+
+#### New features
+
+- Use a public GitHub repository for single-image, batch, and automatic paste uploads. Public image links use GitHub raw URLs by default and support custom public URLs and reference migration. Obsidian SecretStorage holds the GitHub token. [PR #73](https://github.com/ytahml/obsidian-image-manager/pull/73)
+- Browse folders, scan images, preview results, check current-vault references, and delete eligible images within the configured repository directory. Identical uploads reuse the existing file. Different contents at the same path report a conflict. Deleting an image creates a Git commit, and older copies may remain in history.
+
+Requires Obsidian 1.13.0 or later.
+
+### 🇨🇳 中文
+
+#### 新功能
+
+- 支持使用 GitHub 公开仓库作为图床，可单图上传、批量上传和粘贴自动上传。默认使用 GitHub raw 链接，支持自定义公开地址和历史引用迁移。令牌由 Obsidian SecretStorage 保存。 [PR #73](https://github.com/ytahml/obsidian-image-manager/pull/73)
+- 可在配置的仓库目录里浏览子目录、扫描和预览图片、检查当前库引用，并删除符合条件的图片。同路径内容相同则复用，内容不同则报冲突。删除会生成 Git 提交，旧图片仍可能保留在 Git 历史中。
+
+最低 Obsidian 版本为 1.13.0。
+
+---
+
 ## 2.0.9
 
 ### 🇺🇸 English
