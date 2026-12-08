@@ -17,7 +17,7 @@ export interface RemoteObjectProvider {
     listObjects(request: RemoteListRequest): Promise<RemoteListPage>;
     listFolders?: (request: RemoteFolderListRequest) => Promise<RemoteFolderListPage>;
     createPreviewUrl?: (object: RemoteObject) => Promise<RemotePreviewUrl>;
-    deleteObject?: (object: RemoteObject) => Promise<RemoteDeleteResult>;
+    deleteObject?: (object: RemoteObject, beforeWrite?: () => boolean) => Promise<RemoteDeleteResult>;
 }
 
 /**

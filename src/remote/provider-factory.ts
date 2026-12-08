@@ -1,4 +1,6 @@
 import type { HostingType, ImageHostingConfig } from '../types';
+import type { ResolveSecret } from '../github/config';
+import { GitHubRemoteObjectProvider } from './providers/github-remote';
 import type { RemoteCapability } from './types';
 import type { RemoteObjectProvider } from './provider';
 import { AliyunOSSRemoteObjectProvider } from './providers/aliyun-oss-remote';
@@ -23,7 +25,8 @@ export type RemoteProviderFactoryResult =
     };
 
 export type RemoteProviderBuilder = (
-    config: ImageHostingConfig
+    config: ImageHostingConfig,
+    resolveSecret?: ResolveSecret,
 ) => RemoteObjectProvider;
 
 export type RemoteProviderRegistry = Partial<Record<HostingType, RemoteProviderBuilder>>;
@@ -32,6 +35,7 @@ export const DEFAULT_REMOTE_PROVIDER_REGISTRY: RemoteProviderRegistry = {
     'aliyun-oss': (config) => new AliyunOSSRemoteObjectProvider(config),
     s3: (config) => new S3RemoteObjectProvider(config),
     qiniu: (config) => new QiniuRemoteObjectProvider(config),
+    github: (config, resolveSecret) => new GitHubRemoteObjectProvider(config, resolveSecret),
 };
 
 const NO_CAPABILITIES: ReadonlySet<RemoteCapability> = new Set<RemoteCapability>();
@@ -39,6 +43,7 @@ const KNOWN_HOSTING_TYPES: ReadonlySet<string> = new Set<HostingType>([
     'aliyun-oss',
     'qiniu',
     's3',
+    'github',
     'custom',
 ]);
 
@@ -49,13 +54,14 @@ const KNOWN_HOSTING_TYPES: ReadonlySet<string> = new Set<HostingType>([
  */
 export function createRemoteObjectProvider(
     config: ImageHostingConfig,
-    registry: RemoteProviderRegistry = DEFAULT_REMOTE_PROVIDER_REGISTRY
+    registry: RemoteProviderRegistry = DEFAULT_REMOTE_PROVIDER_REGISTRY,
+    resolveSecret?: ResolveSecret,
 ): RemoteProviderFactoryResult {
     const builder = registry[config.type];
     if (builder) {
         return {
             status: 'ready',
-            provider: builder(config),
+            provider: config.type === 'github' ? builder(config, resolveSecret) : builder(config),
         };
     }
 

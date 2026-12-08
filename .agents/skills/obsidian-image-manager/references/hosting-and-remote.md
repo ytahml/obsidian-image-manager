@@ -19,6 +19,7 @@ UploaderBase
 ├── AliyunOSSUploader
 ├── QiniuUploader
 ├── S3Uploader
+├── GitHubUploader
 └── CustomUploader
 
 UploadService    文件/数据上传、重试与结构化结果
@@ -132,6 +133,14 @@ public-url.ts    公共 URL base 规范化与拼接
 - MinIO 常见 region 为 `us-east-1`，但实际配置必须与服务端一致。
 - 连接测试使用 `ListObjectsV2(max-keys=1)`，只测试 list 权限。
 
+### GitHub
+
+- 仅 GitHub.com 公开仓库，配置已存在的可写分支与专用图片目录。令牌存于 Obsidian SecretStorage，配置仅保存引用 ID。
+- 对象 key、管理 prefix 和自定义公共 URL 均相对于图片目录。上传模板若已以图片目录开头，仅截去一次该目录分段。留空使用默认 raw URL。引用识别支持 GitHub raw/blob 基础路径及配置的别名。
+- GitHub Contents API 的 PUT 只创建文件。目标存在时按字节验证，相同复用，不同报错。请求超时或创建冲突后重新检查目标。仓库内上传和删除共享写队列，写入间隔至少一秒，遵循 GitHub rate-limit 响应头并重验排队事务。
+- Git Trees API 按分支树 SHA 开始、按子树继续扫描，使用 provider cursor 保存当前遍历位置。可变的仓库和分支元数据请求要求重新验证缓存。跳过符号链接与子模块。截断的单目录树响应视为失败。目录扫描提供大小和 blob SHA，未提供单文件修改时间。
+- 删除前重验分支当前文件是普通 blob 且 SHA 与扫描结果一致，提交时传入同一 SHA。现有确认、引用索引和范围门禁照常生效。删除产生提交，Git 历史可能保有旧文件。
+
 ### Custom
 
 - POST multipart 或 PUT raw body。
@@ -149,6 +158,7 @@ public-url.ts    公共 URL base 规范化与拼接
 | Aliyun OSS | 是 | 是 | 是 | 是 |
 | Qiniu Kodo | 是 | 是 | 是 | 是 |
 | S3-compatible | 是 | 是 | 是 | 是 |
+| GitHub 公开仓库 | 是 | 是 | 是 | 是 |
 | Custom | 否 | 否 | 否 | 否 |
 
 `RemoteRequestClient` 是 `requestUrl` 的可注入边界。`RemoteProviderError` 只发布分类、HTTP status、retryable 与去除账号/query/fragment 的 endpoint，不保留原始响应正文或 headers。

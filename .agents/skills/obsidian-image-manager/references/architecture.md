@@ -93,5 +93,5 @@ Vault Markdown create/modify/delete/rename 与 editor-change 使远程引用索�
 - 图床 `urlPrefix` 是可包含 bucket/目录的公开 URL base；`uploadPath` 是完整对象 key 模板。Custom 成功结果只有 URL，不由 URL 猜 objectKey。
 - 上传成功通知只用于失效相关远程会话；上传记录与删除 audit 都不是远端对象存在性证据。
 - `RemoteManagementConfig.pageSize` / `previewMode` 仍为旧 data 兼容字段，当前 UI 采用完整已扫描集合与 viewport 预览；`possibly-referenced` 也是兼容状态，不能据此放宽删除资格。
-- 设置由插件 data 持久化；图床凭据随配置保存，不打印完整配置。`remoteDeleteHistory` 只保留有界、脱敏的诊断记录，不参与删除资格或存在性判断。
+- 设置由插件 data 持久化；旧图床凭据随配置保存。GitHub 配置仅保存 SecretStorage 引用 ID。不打印完整配置。`remoteDeleteHistory` 只保留有界、脱敏的诊断记录，不参与删除资格或存在性判断。
 - 网络能力必须有明确产品用途；不收集 telemetry、不上传 Vault 内容作分析、不获取或执行远程代码。外部文件访问不是插件能力。

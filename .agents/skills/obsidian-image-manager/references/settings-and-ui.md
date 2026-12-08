@@ -76,6 +76,7 @@ Modal 分为固定基础区和 capability 门控正文：
 | Aliyun OSS | region、accessKeyId、accessKeySecret、bucket |
 | Qiniu | accessKey、secretKey、bucket、region |
 | S3 | endpoint、region、accessKeyId、secretAccessKey、bucket、forcePathStyle |
+| GitHub | owner、repository、branch、directory、SecretStorage 引用 ID |
 | Custom | uploadUrl、method、headers、fileFieldName、jsonPath、extraBody |
 
 ### URL 前缀迁移入口

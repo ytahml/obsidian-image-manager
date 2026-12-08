@@ -1,8 +1,9 @@
-import { App, DropdownComponent, Modal, Setting, TextComponent } from 'obsidian';
+import { App, DropdownComponent, Modal, Notice, SecretComponent, Setting, TextComponent } from 'obsidian';
 import {
     DEFAULT_UPLOAD_PATH_TEMPLATE,
     type ImageHostingConfig,
     type HostingType,
+    type GitHubConfig,
     type AliyunOSSConfig,
     type QiniuConfig,
     type S3Config,
@@ -17,6 +18,7 @@ import {
 } from '../remote/management-settings';
 import { supportsRemoteObjectManagement } from '../remote/provider-factory';
 import { nextPreviousUrlPrefix, resolveMigrationFromBase } from '../remote/url-prefix-migration';
+import { githubPublicBase, isValidGitHubConfig } from '../github/config';
 
 type HostingConfigTab = 'connection' | 'remote';
 
@@ -38,7 +40,7 @@ export class HostingConfigModal extends Modal {
         this.config = JSON.parse(JSON.stringify(config)) as ImageHostingConfig;
         this.onSave = onSave;
         this.onMigrateUrlPrefix = onMigrateUrlPrefix;
-        this.originalUrlPrefix = config.urlPrefix;
+        this.originalUrlPrefix = config.type === 'github' ? githubPublicBase(config) : config.urlPrefix;
         this.isNew = !config.id;
     }
 
@@ -110,6 +112,7 @@ export class HostingConfigModal extends Modal {
             .addOption('aliyun-oss', 'Aliyun oss')
             .addOption('qiniu', 'Qiniu')
             .addOption('s3', 'S3 compatible')
+            .addOption('github', 'GitHub')
             .addOption('custom', 'Custom')
             .setValue(this.config.type)
             .onChange((value: string) => {
@@ -176,6 +179,7 @@ export class HostingConfigModal extends Modal {
                         this.config.urlPrefix = v;
                     })
             );
+        if (this.config.type === 'github') urlPrefix.setDesc(t('modal.hosting.githubPublicBase'));
         if (!this.isNew && this.onMigrateUrlPrefix) {
             urlPrefix.addButton((button) =>
                 button.setButtonText(t('modal.hosting.migrateRefs')).onClick(() => this.migrateUrlPrefix())
@@ -186,7 +190,8 @@ export class HostingConfigModal extends Modal {
 
     private migrateUrlPrefix(): void {
         const fromBase = resolveMigrationFromBase(this.originalUrlPrefix, this.config.previousUrlPrefix);
-        this.onMigrateUrlPrefix?.(fromBase, this.config.urlPrefix);
+        const toBase = this.config.type === 'github' ? githubPublicBase(this.config) : this.config.urlPrefix;
+        this.onMigrateUrlPrefix?.(fromBase, toBase);
     }
 
     private renderButtons(container: HTMLElement) {
@@ -197,11 +202,20 @@ export class HostingConfigModal extends Modal {
 
         const saveBtn = buttons.createEl('button', { text: t('modal.hosting.save'), cls: 'mod-cta' });
         saveBtn.addEventListener('click', () => {
+            if (this.config.type === 'github') {
+                const github = this.config.config as GitHubConfig;
+                if (!isValidGitHubConfig(github) || !githubPublicBase(this.config)) {
+                    new Notice(t('modal.hosting.githubInvalid'));
+                    return;
+                }
+            }
             if (!this.config.name) {
                 this.config.name = this.config.type.toUpperCase();
             }
             // Persist the previous non-empty base for the explicit migrate button.
-            this.config.previousUrlPrefix = nextPreviousUrlPrefix(this.originalUrlPrefix, this.config.previousUrlPrefix);
+            if (this.config.type !== 'github' || this.originalUrlPrefix !== githubPublicBase(this.config)) {
+                this.config.previousUrlPrefix = nextPreviousUrlPrefix(this.originalUrlPrefix, this.config.previousUrlPrefix);
+            }
             this.onSave(this.config);
             this.close();
         });
@@ -227,7 +241,7 @@ export class HostingConfigModal extends Modal {
         if (!remote.enabled) return;
         new Setting(container)
             .setName(t('modal.hosting.remotePrefix'))
-            .setDesc(t('modal.hosting.remotePrefixDesc'))
+            .setDesc(t(this.config.type === 'github' ? 'modal.hosting.githubRemotePrefix' : 'modal.hosting.remotePrefixDesc'))
             .addText((text) =>
                 text.setValue(remote.prefix).onChange((value) => {
                     remote.prefix = normalizeRemotePrefix(value);
@@ -299,6 +313,9 @@ export class HostingConfigModal extends Modal {
             case 's3':
                 this.renderS3Fields(fields);
                 break;
+            case 'github':
+                this.renderGitHubFields(fields);
+                break;
             case 'custom':
                 this.renderCustomConnectionFields(fields);
                 break;
@@ -320,6 +337,24 @@ export class HostingConfigModal extends Modal {
             text,
             attr: { role: 'heading', 'aria-level': '3' },
         });
+    }
+
+    private renderGitHubFields(container: HTMLElement) {
+        const config = this.config.config as GitHubConfig;
+        const fields = ['owner', 'repository', 'branch', 'directory'] as const;
+        for (const field of fields) {
+            const setting = new Setting(container).setName(t(`modal.hosting.github.${field}`));
+            if (field === 'directory') setting.setDesc(t('modal.hosting.githubDirectoryDesc'));
+            setting.addText((text) => text.setValue(config[field]).onChange((value) => {
+                config[field] = field === 'directory' ? normalizeRemotePrefix(value) : value.trim();
+            }));
+        }
+        new Setting(container)
+            .setName(t('modal.hosting.githubToken'))
+            .setDesc(t('modal.hosting.githubTokenDesc'))
+            .addComponent((element) => new SecretComponent(this.app, element)
+                .setValue(config.secretId)
+                .onChange((id) => { config.secretId = id; }));
     }
 
     private renderAliyunFields(container: HTMLElement) {
@@ -565,7 +600,7 @@ export class HostingConfigModal extends Modal {
         });
     }
 
-    private getDefaultProviderConfig(type: HostingType): AliyunOSSConfig | QiniuConfig | S3Config | CustomConfig {
+    private getDefaultProviderConfig(type: HostingType): ImageHostingConfig['config'] {
         switch (type) {
             case 'aliyun-oss':
                 return { region: '', accessKeyId: '', accessKeySecret: '', bucket: '' };
@@ -573,6 +608,8 @@ export class HostingConfigModal extends Modal {
                 return { accessKey: '', secretKey: '', bucket: '', region: 'z0' };
             case 's3':
                 return { endpoint: '', region: '', accessKeyId: '', secretAccessKey: '', bucket: '', forcePathStyle: false };
+            case 'github':
+                return { owner: '', repository: '', branch: 'main', directory: 'images', secretId: '' };
             case 'custom':
                 return { uploadUrl: '', method: 'POST' as const, headers: {}, fileFieldName: 'file', jsonPath: 'data.url', extraBody: {} };
         }

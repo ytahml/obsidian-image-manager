@@ -42,8 +42,8 @@ Contributions are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the workfl
 | Image Compression (Canvas API) | ✅ Implemented |
 | Wiki → Markdown Reference Conversion | ✅ Implemented |
 | Markdown → Wiki Reference Conversion | ❌ Not Supported |
-| Image Hosting Upload (Aliyun OSS / Qiniu / S3 / Custom) | ✅ Implemented |
-| Aliyun OSS / S3 / Qiniu Card Browser, Viewport Thumbnails, and Preview | ✅ Implemented |
+| Image Hosting Upload (Aliyun OSS / Qiniu / S3 / GitHub / Custom) | ✅ Implemented |
+| Aliyun OSS / S3 / Qiniu / GitHub Card Browser, Viewport Thumbnails, and Preview | ✅ Implemented |
 | Custom Upload Reference Template | ✅ Implemented |
 | Auto Upload on Paste | ✅ Implemented |
 | Image Lifecycle Management (Managed / Delegated) | ✅ Implemented |
@@ -251,12 +251,12 @@ src/
 
 > **Note**: Image hosting is independent of the managed paste-reference format. Upload results use standard Markdown or a valid custom reference template.
 
-- **Add Image Hosting** — Supports Aliyun OSS, Qiniu Cloud, S3 compatible storage, custom HTTP endpoint
+- **Add Image Hosting** — Supports Aliyun OSS, Qiniu Cloud, S3 compatible storage, public GitHub repositories, and custom HTTP endpoints
 - **Upload Path Template** — Supports `{year}`, `{month}`, `{day}`, `{filename}`, `{ext}`, `{hash}`, `{timestamp}`, `{sourceDir}`
 - **Public Access URL Base** — Base URL used to access uploaded objects; it can include a bucket or directory path. Required for Qiniu
 - **Custom Reference Template** — Optional upload-only template; `{fileUrl}` is required and file metadata or intrinsic dimensions can be included
 - **Auto Replace After Upload** — Replace references after single-image upload; also sets the initial replacement choice in the scoped upload dialog
-- **Remote Object Management** — Available for Aliyun OSS, Qiniu Kodo, and S3-compatible configurations; scanning remains explicit
+- **Remote Object Management** — Available for Aliyun OSS, Qiniu Kodo, S3-compatible storage, and public GitHub repositories; scanning remains explicit
 - **Management Prefix** — Limits remote scanning to a bucket prefix; an empty value means the current bucket root and requires confirmation
 - **Other Reference URL Bases** — One HTTP(S) base per line for recognizing CDN, legacy-domain, or alternate public URLs
 
@@ -266,9 +266,9 @@ src/
 
 #### Remote Management Safety
 
-Aliyun OSS, S3-compatible, and Qiniu remote browsing list objects only after an explicit scan, with a visible loading state for longer scans. Results use an image card grid, and thumbnails load automatically as they approach the viewport; this can incur object-read, original-file transfer, and provider charges. Reference scanning covers Markdown images, plain links, HTML, frontmatter, Wiki wrappers, and raw URLs; every reliably mapped address counts as a reference. Double-click an image or use its Preview button to view its referencing notes and line numbers and jump directly to the source. Objects with no detected reference are labeled "Orphan image" and can be selected for deletion. This does not prove that websites, other vaults, or other applications do not use the object.
+Aliyun OSS, S3-compatible, Qiniu, and GitHub remote browsing list objects only after an explicit scan, with a visible loading state for longer scans. Results use an image card grid, and thumbnails load automatically as they approach the viewport; this can incur object-read, original-file transfer, and provider charges. Reference scanning covers Markdown images, plain links, HTML, frontmatter, Wiki wrappers, and raw URLs; every reliably mapped address counts as a reference. Double-click an image or use its Preview button to view its referencing notes and line numbers and jump directly to the source. Objects with no detected reference are labeled "Orphan image" and can be selected for deletion. This does not prove that websites, other vaults, or other applications do not use the object.
 
-Remote object management supports Aliyun OSS, S3-compatible storage, and Qiniu Kodo. In **Other reference URL bases**, enter one HTTP(S) base per line, with each base ending where the object key begins; do not use commas or semicolons as separators. OSS ListObjectsV2 incurs API request charges; private preview uses a 300-second V4 presigned URL, while public preview uses the configured public access URL base. Grant only `oss:ListObjects`, `oss:GetObject` for private previews, and `oss:DeleteObject` when deletion is required. Archive, Cold Archive, and Deep Cold Archive objects are not previewed automatically. Qiniu requires its public access URL base for public previews and private download-token previews; use separate least-privilege credentials for upload, management, and private download where your Qiniu policy requires them.
+Remote object management supports Aliyun OSS, S3-compatible storage, Qiniu Kodo, and public GitHub repositories. In **Other reference URL bases**, enter one HTTP(S) base per line, with each base ending where the object key begins; do not use commas or semicolons as separators. OSS ListObjectsV2 incurs API request charges; private preview uses a 300-second V4 presigned URL, while public preview uses the configured public access URL base. Grant only `oss:ListObjects`, `oss:GetObject` for private previews, and `oss:DeleteObject` when deletion is required. Archive, Cold Archive, and Deep Cold Archive objects are not previewed automatically. Qiniu requires its public access URL base for public previews and private download-token previews; use separate least-privilege credentials for upload, management, and private download where your Qiniu policy requires them.
 
 Deletion requires selecting eligible objects, typing the exact selected count, and acknowledging that cloud deletion cannot be undone. Selection count is not capped; requests still run with at most two concurrent operations and are never retried automatically. Successful operations are shown as "Request successful"; whether storage space is released depends on the provider's deletion and versioning policy. Use a dedicated bucket or prefix, grant only the permissions required, and verify results by scanning the configured scope again. The plugin keeps up to 200 redacted local diagnostic records of completed delete requests; they never participate in remote-existence, reference, or deletion decisions, and do not contain presigned preview URLs or credentials.
 
@@ -376,11 +376,18 @@ When a bucket's public domain changes but the object keys stay the same, use **M
 | Aliyun OSS | ✅ Supported | OSS V4 upload, ListObjectsV2, folders, public/private preview, and guarded delete |
 | Qiniu Cloud | ✅ Supported | Token upload, remote list/folders, public/private preview, and guarded delete; public access URL base required |
 | S3 Compatible Storage | ✅ Supported | AWS SigV4 upload and remote management; supports MinIO, Cloudflare R2, etc. |
+| GitHub public repository | ✅ Supported | Upload and remote image management in a dedicated repository directory |
 | Custom | ✅ Supported | Custom URL, method, headers, and field mapping; upload only |
 
 ---
 
 ## Variable Reference
+
+### GitHub hosting
+
+Choose **GitHub** and enter the owner, a public repository, an existing writable branch, and an image directory. Select a fine-grained GitHub token scoped to that repository with Contents read and write access. Obsidian SecretStorage holds the token. Leaving the public URL base empty uses GitHub raw URLs. A custom base must address the configured image directory.
+
+Enable the remote browser for folder selection, manual scans, previews, reference checks, and deletion within that directory. Uploads leave existing images intact when the new bytes differ. Deletion creates a commit on the selected branch, and older copies can remain in Git history.
 
 ### Image Naming Template
 
@@ -414,7 +421,7 @@ When a bucket's public domain changes but the object keys stay the same, use **M
 | `{timestamp}` | Unix timestamp |
 | `{sourceDir}` | Vault-relative parent directory of the source image |
 
-Provider-specific upload paths override the global template. Aliyun OSS, Qiniu, and S3 use these templates; custom HTTP uploaders continue to use the URL returned by their configured JSON response path.
+Provider-specific upload paths override the global template. Aliyun OSS, Qiniu, S3, and GitHub use these templates; custom HTTP uploaders continue to use the URL returned by their configured JSON response path.
 
 Templates specify the complete object path, for example `images/{year}/{hash}.{ext}`; filenames are never appended automatically. If an older OSS configuration contains only a directory such as `images`, change it to `images/{filename}.{ext}`. A fixed path targets the same object on repeated uploads and may overwrite existing content. Existing objects and note references are not migrated automatically.
 
