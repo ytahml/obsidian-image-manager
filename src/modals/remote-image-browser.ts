@@ -1,6 +1,6 @@
 import { App, Notice } from "obsidian";
 import type ImageManagerPlugin from "../main";
-import type { ImageHostingConfig } from "../types";
+import type { GitHubConfig, ImageHostingConfig } from "../types";
 import { t } from "../i18n";
 import { formatFileSize } from "../utils/path-utils";
 import {
@@ -137,6 +137,10 @@ export class RemoteImageBrowserView {
         this.containerEl.empty();
     }
 
+    private createProvider(config: ImageHostingConfig) {
+        return createRemoteObjectProvider(config, undefined, (id) => this.app.secretStorage.getSecret(id));
+    }
+
     private getConfigs(): ImageHostingConfig[] {
         return this.plugin.settings.hostingConfigs.filter(
             (config) =>
@@ -176,7 +180,7 @@ export class RemoteImageBrowserView {
 
         const config = this.getSelectedConfig()!;
         const settings = getRemoteManagementConfig(config);
-        const providerResult = createRemoteObjectProvider(config);
+        const providerResult = this.createProvider(config);
         const controls = this.containerEl.createDiv({
             cls: "remote-image-browser-controls",
         });
@@ -265,6 +269,7 @@ export class RemoteImageBrowserView {
                         if (this.activeFolderPicker === picker)
                             this.activeFolderPicker = null;
                     },
+                    config.type === "github",
                 );
                 this.activeFolderPicker = picker;
                 picker.open();
@@ -370,7 +375,7 @@ export class RemoteImageBrowserView {
     }
 
     private async runScan(config: ImageHostingConfig) {
-        const result = createRemoteObjectProvider(config);
+        const result = this.createProvider(config);
         if (
             result.status !== "ready" ||
             !result.provider.capabilities.has("list")
@@ -422,7 +427,7 @@ export class RemoteImageBrowserView {
     }
 
     private async continueScan(config: ImageHostingConfig) {
-        const result = createRemoteObjectProvider(config);
+        const result = this.createProvider(config);
         if (result.status !== "ready" || !this.session.hasMore()) return;
         this.scanAbortController?.abort();
         const controller = new AbortController();
@@ -578,7 +583,7 @@ export class RemoteImageBrowserView {
         this.currentEligibleObjects = [];
         this.updateDeleteToolbar();
         const snapshot = this.session.getSnapshot();
-        const providerResult = createRemoteObjectProvider(config);
+        const providerResult = this.createProvider(config);
         const provider =
             providerResult.status === "ready"
                 ? providerResult.provider
@@ -1008,12 +1013,13 @@ export class RemoteImageBrowserView {
                 bucket: getBucket(config),
                 prefix: getRemoteManagementConfig(config).prefix,
                 batch,
+                github: config.type === "github",
                 validate: () => {
                     const currentConfig = this.getSelectedConfig();
                     if (!currentConfig || currentConfig.id !== config.id)
                         return false;
                     const currentProvider =
-                        createRemoteObjectProvider(currentConfig);
+                        this.createProvider(currentConfig);
                     if (currentProvider.status !== "ready") return false;
                     const validationContext = {
                         ...this.getDeleteContext(
@@ -1036,7 +1042,7 @@ export class RemoteImageBrowserView {
                     );
                 },
                 onConfirm: () =>
-                    void this.executeDeleteBatch(config, provider, batch),
+                    void this.executeDeleteBatch(config, provider, batch, retryScanObjects),
             },
             this.app,
         ).open();
@@ -1046,6 +1052,7 @@ export class RemoteImageBrowserView {
         config: ImageHostingConfig,
         provider: RemoteObjectProvider,
         batch: RemoteDeleteBatchSnapshot,
+        retryScanObjects?: readonly RemoteObject[],
     ): Promise<void> {
         this.activeDeleteResultsModal?.close();
         const runGeneration = ++this.deleteViewGeneration;
@@ -1070,7 +1077,7 @@ export class RemoteImageBrowserView {
                         return;
                     }
                     const currentProvider =
-                        createRemoteObjectProvider(currentConfig);
+                        this.createProvider(currentConfig);
                     if (currentProvider.status !== "ready") {
                         new Notice(
                             t("modal.imageBrowser.remoteDeleteRefreshRequired"),
@@ -1113,6 +1120,16 @@ export class RemoteImageBrowserView {
         this.activeDeleteResultsModal = modal;
         modal.open();
         const results = await this.deleteSession.run(provider, batch, {
+            ...(config.type === "github" ? { beforeWrite: () => {
+                const current = this.getSelectedConfig();
+                if (!current || runGeneration !== this.deleteViewGeneration) return false;
+                const context = this.getDeleteContext(current, provider);
+                // A manually confirmed retry can follow an invalidated list.
+                return this.deleteSession.validateBatch(batch, {
+                    ...context,
+                    scannedObjects: retryScanObjects ?? context.scannedObjects,
+                });
+            } } : {}),
             onResult: async (object, result) => {
                 try {
                     await this.plugin.recordRemoteDeleteAudit({
@@ -1155,6 +1172,10 @@ function getScope(config: ImageHostingConfig, prefix: string): string {
 }
 
 function getBucket(config: ImageHostingConfig): string {
+    if (config.type === "github") {
+        const { owner, repository, branch, directory } = config.config as GitHubConfig;
+        return `${owner}/${repository} @ ${branch} · ${directory}`;
+    }
     const candidate = config.config as { bucket?: string };
     return candidate.bucket ?? "";
 }

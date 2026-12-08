@@ -1,4 +1,5 @@
 import type { ImageHostingConfig } from '../types';
+import { githubPublicBase } from '../github/config';
 import { getRemoteManagementConfig } from './management-settings';
 import type { RemoteObjectProvider } from './provider';
 import type { RemoteObject } from './types';
@@ -29,7 +30,7 @@ export function getRemotePreviewUnavailableReason(
         return 'unsupported';
     }
     const settings = getRemoteManagementConfig(config);
-    if (settings.previewAccess === 'public' && !config.urlPrefix.trim()) {
+    if (config.type === 'github' ? !githubPublicBase(config) : settings.previewAccess === 'public' && !config.urlPrefix.trim()) {
         return 'public-url-required';
     }
     if (object.storageClass && ARCHIVE_STORAGE_CLASSES.has(object.storageClass.toUpperCase())) {

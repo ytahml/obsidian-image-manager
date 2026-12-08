@@ -80,10 +80,10 @@ export class UploadService {
         originalSize: number = data.byteLength
     ): Promise<UploadOperationResult> {
         const maxRetries = Math.max(0, Math.floor(options.maxRetries ?? 0));
-        const uploader = createUploader(
-            hostingConfig,
-            options.uploadPathTemplate ?? this.getDefaults().uploadPathTemplate
-        );
+        const uploadPath = options.uploadPathTemplate ?? this.getDefaults().uploadPathTemplate;
+        const uploader = hostingConfig.type === 'github'
+            ? createUploader(hostingConfig, uploadPath, (id) => this.app.secretStorage.getSecret(id))
+            : createUploader(hostingConfig, uploadPath);
         let attempts = 0;
         let lastResult: UploadResult | undefined;
         let lastError: unknown;
@@ -110,7 +110,9 @@ export class UploadService {
             }
             attempts++;
             try {
-                const result = await uploader.upload(data, filename, context);
+                const result = hostingConfig.type === 'github'
+                    ? await uploader.upload(data, filename, context, () => options.beforeAttempt?.(attempts) ?? true)
+                    : await uploader.upload(data, filename, context);
                 lastResult = result;
                 if (this.isSuccessfulNativeResult(result, hostingConfig)) {
                     const operation: UploadOperationResult = {
@@ -127,6 +129,7 @@ export class UploadService {
                     this.publishSuccess(operation);
                     return operation;
                 }
+                if (result.cancelled || result.retryable === false) break;
             } catch (error) {
                 lastError = error;
             }
@@ -136,6 +139,7 @@ export class UploadService {
             hostingId: hostingConfig.id,
             hostingType: hostingConfig.type,
             success: false,
+            ...(lastResult?.cancelled ? { cancelled: true } : {}),
             originalPath: lastResult?.originalPath ?? filename,
             attempts,
             error: lastResult?.error ?? (lastError instanceof Error ? lastError.message : 'Upload failed'),

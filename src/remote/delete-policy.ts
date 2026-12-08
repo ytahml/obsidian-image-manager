@@ -1,4 +1,4 @@
-import type { ImageHostingConfig, S3Config } from '../types';
+import type { GitHubConfig, ImageHostingConfig, S3Config } from '../types';
 import { getRemoteManagementConfig } from './management-settings';
 import type { RemoteObjectProvider } from './provider';
 import type {
@@ -41,7 +41,8 @@ export function getRemoteDeleteUnavailableReason(
     if (object.hostingId !== context.config.id) return 'wrong-hosting';
     if (!isKeyInRemotePrefix(object.key, settings.prefix)) return 'outside-prefix';
     if (!context.scannedObjects.some((candidate) =>
-        candidate.hostingId === object.hostingId && candidate.key === object.key
+        candidate.hostingId === object.hostingId && candidate.key === object.key &&
+        (context.config.type !== 'github' || Boolean(object.etag) && candidate.etag === object.etag)
     )) return 'not-in-scan';
 
     const state = context.classify(object);
@@ -59,6 +60,13 @@ export function isKeyInRemotePrefix(key: string, prefix: string): boolean {
 /** Non-secret fingerprint used to reject config drift before confirmation. */
 export function getRemoteDeleteConfigFingerprint(config: ImageHostingConfig): string {
     const remote = getRemoteManagementConfig(config);
+    if (config.type === 'github') {
+        const { owner, repository, branch, directory, secretId } = config.config as GitHubConfig;
+        return JSON.stringify([
+            config.id, config.type, owner, repository, branch, directory, secretId,
+            config.urlPrefix, remote.publicUrlAliases, remote.prefix, remote.enabled,
+        ]);
+    }
     const provider = config.type === 's3'
         ? config.config as S3Config
         : { bucket: (config.config as { bucket?: string }).bucket ?? '' };

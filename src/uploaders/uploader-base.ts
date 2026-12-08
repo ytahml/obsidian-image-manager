@@ -16,7 +16,8 @@ export abstract class UploaderBase {
     abstract upload(
         data: ArrayBuffer,
         filename: string,
-        context?: UploadContext
+        context?: UploadContext,
+        beforeWrite?: () => boolean | Promise<boolean>,
     ): Promise<UploadResult>;
 
     /** 测试图床连接 */

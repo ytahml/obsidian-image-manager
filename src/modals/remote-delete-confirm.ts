@@ -10,6 +10,7 @@ interface RemoteDeleteConfirmOptions {
     bucket: string;
     prefix: string;
     batch: RemoteDeleteBatchSnapshot;
+    github?: boolean;
     validate: () => boolean;
     onConfirm: () => void;
     onInvalid: () => void;
@@ -26,7 +27,7 @@ export class RemoteDeleteConfirmModal extends Modal {
         new Setting(this.contentEl).setName(t('modal.remoteDeleteConfirm.title')).setHeading();
         const summary = this.contentEl.createDiv({ cls: 'remote-delete-summary' });
         summary.createDiv({ text: t('modal.remoteDeleteConfirm.hosting', { name: this.options.hostingName }) });
-        summary.createDiv({ text: t('modal.remoteDeleteConfirm.bucket', { bucket: this.options.bucket }) });
+        summary.createDiv({ text: t(this.options.github ? 'modal.remoteDeleteConfirm.githubScope' : 'modal.remoteDeleteConfirm.bucket', { bucket: this.options.bucket }) });
         summary.createDiv({ text: t('modal.remoteDeleteConfirm.prefix', { prefix: this.options.prefix || '/' }) });
         summary.createDiv({ text: t('modal.remoteDeleteConfirm.scannedAt', {
             time: new Date(this.options.batch.scannedAt).toLocaleString(),
@@ -37,7 +38,7 @@ export class RemoteDeleteConfirmModal extends Modal {
         }) });
         this.contentEl.createDiv({
             cls: 'remote-delete-warning mod-warning',
-            text: t('modal.remoteDeleteConfirm.warning'),
+            text: t(this.options.github ? 'modal.remoteDeleteConfirm.githubWarning' : 'modal.remoteDeleteConfirm.warning'),
         });
 
         const list = this.contentEl.createEl('ul', { cls: 'remote-delete-object-list' });

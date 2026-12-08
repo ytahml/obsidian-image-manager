@@ -19,7 +19,8 @@ export class RemoteFolderPickerModal extends Modal {
         initialPrefix: string,
         private readonly bucket: string,
         private readonly onSelect: (prefix: string) => void,
-        private readonly onClosed: () => void = () => {}
+        private readonly onClosed: () => void = () => {},
+        private readonly github = false,
     ) {
         super(app);
         this.currentPrefix = normalizePrefix(initialPrefix);
@@ -48,7 +49,7 @@ export class RemoteFolderPickerModal extends Modal {
             .setHeading();
 
         const scope = this.contentEl.createDiv({ cls: 'remote-folder-picker-scope' });
-        scope.createSpan({ text: t('modal.remoteFolder.bucket', { bucket: this.bucket }) });
+        scope.createSpan({ text: t(this.github ? 'modal.remoteDeleteConfirm.githubScope' : 'modal.remoteFolder.bucket', { bucket: this.bucket }) });
         this.renderBreadcrumb(scope);
 
         const list = this.contentEl.createDiv({ cls: 'remote-folder-picker-list' });

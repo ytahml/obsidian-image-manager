@@ -27,7 +27,7 @@ export interface ImageReference {
 }
 
 /** 图床类型 */
-export type HostingType = "aliyun-oss" | "qiniu" | "s3" | "custom";
+export type HostingType = "aliyun-oss" | "qiniu" | "s3" | "github" | "custom";
 
 /** 图床配置 */
 export interface ImageHostingConfig {
@@ -35,7 +35,7 @@ export interface ImageHostingConfig {
     name: string;
     type: HostingType;
     enabled: boolean;
-    config: AliyunOSSConfig | QiniuConfig | S3Config | CustomConfig;
+    config: AliyunOSSConfig | QiniuConfig | S3Config | GitHubConfig | CustomConfig;
     uploadPath: string;
     /** Public access URL base, optionally including a bucket or directory path. */
     urlPrefix: string;
@@ -89,6 +89,14 @@ export interface S3Config {
     forcePathStyle?: boolean;
 }
 
+export interface GitHubConfig {
+    owner: string;
+    repository: string;
+    branch: string;
+    directory: string;
+    secretId: string;
+}
+
 /** 自定义图床配置 */
 export interface CustomConfig {
     uploadUrl: string;
@@ -106,6 +114,8 @@ export interface UploadResult {
     /** Logical remote object key for native providers; Custom intentionally omits it. */
     objectKey?: string;
     error?: string;
+    retryable?: boolean;
+    cancelled?: boolean;
     originalPath: string;
 }
 

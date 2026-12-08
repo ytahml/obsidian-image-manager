@@ -27,6 +27,7 @@ export interface RemoteDeleteBatchSnapshot {
 }
 
 export interface RemoteDeleteRunOptions {
+    beforeWrite?: () => boolean;
     onResult?: (
         object: RemoteObject,
         result: RemoteDeleteResult,
@@ -144,7 +145,9 @@ export class RemoteDeleteSession {
                 if (!object) return;
                 let result: RemoteDeleteResult;
                 try {
-                    result = await deleteObject(object);
+                    result = options.beforeWrite
+                        ? await deleteObject(object, () => runGeneration === this.generation && options.beforeWrite!())
+                        : await deleteObject(object);
                 } catch {
                     result = {
                         key: object.key,
